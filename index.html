@@ -81,14 +81,23 @@ kbd{background:#eceee8;border:1px solid var(--line);border-bottom-width:2px;bord
 .body{white-space:pre-wrap;font-family:var(--mono);font-size:.815rem;padding:14px;line-height:1.62;color:#26313d}
 .body .mf{background:#dff0e5;border-radius:3px;padding:0 2px;color:#14603a;font-weight:600}
 .body .mf.pf{background:#e3f0f3;color:var(--accent)}
+.seg{display:inline-flex;margin:12px 14px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:none;background:#fff;padding:5px 16px;font-size:.78rem;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--ink);color:#fff;font-weight:600}
+.gen{font-size:.7rem;color:var(--gold);padding:6px 14px 0;font-style:italic}
+.subj{display:flex;align-items:center;gap:8px;margin:12px 14px 0;padding:8px 10px;background:var(--gold-soft);border:1px solid #f0e2c0;border-radius:8px}
+.subj .sl{font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.subj .sv{flex:1;min-width:0;font-size:.86rem;font-weight:600;word-break:break-word}
+.subj button{font-size:.76rem;padding:5px 11px;border-radius:7px;cursor:pointer;border:1px solid var(--gold);background:var(--gold);color:#fff;font-weight:600}
+.subj button.ok{background:var(--green);border-color:var(--green)}
 .warn{font-size:.74rem;color:var(--gold);padding:11px 14px 0;font-style:italic}
 .acts{display:flex;gap:7px;padding:0 14px 13px;flex-wrap:wrap}
 .acts button{font-size:.78rem;padding:6px 12px;border-radius:7px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
 .acts button:hover{background:#f2f3f0}
-.bcopy{background:var(--accent);color:#fff!important;border-color:var(--accent)!important;font-weight:600}
+.bcopy{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important;font-weight:600}
 .bcopy:hover{background:var(--accent-dk)!important}
 .bcopy.ok{background:var(--green)!important;border-color:var(--green)!important}
-.bsave{background:var(--green);color:#fff!important;border-color:var(--green)!important;font-weight:600}
+.bsave{background:var(--green)!important;color:#fff!important;border-color:var(--green)!important;font-weight:600}
 .bdel{color:var(--red)!important}
 /* ---------- editor ---------- */
 .ed{padding:14px}
@@ -277,6 +286,105 @@ const DEFAULTS = [
 ]},
 ];
 
+
+/* ============================================================
+   TEXT <-> EMAIL VERSIONS
+   Each text/email template stores ONE body (b, in its channel ch).
+   The other channel is generated on the fly unless you saved your own
+   (alt). The email subject is item.s, or a default (SUBJECTS / title).
+   ============================================================ */
+const SUBJECTS={
+ 'mon-confirm':'Confirming your Urable demo at {{time}}',
+ 'day-remind':'Reminder: your Urable demo today at {{time}}',
+ 'in-meeting':"I'm in the video call, join when you're ready",
+ 'ob-confirm':'Confirming your Urable onboarding call today at {{time}}',
+ 'ob-dayof':'Reminder: your Urable onboarding call at {{time}}',
+ 'fe-connect':'Book your Urable demo',
+ 'fe-noanswer':'Sorry we missed each other — book a Urable demo',
+ 'rep-resched':'Need to reschedule our Urable demo on {{date}}',
+ 'recorded-demo':'A quick recorded Urable demo for you',
+ 'noshow-demo':'We missed you — reschedule your Urable demo',
+ 'waiting-room':"I'm in the waiting room for our call",
+ 'noshow-obs':"Let's reschedule your Urable setup call",
+ 'wrap-nosub':'Thanks for the Urable demo — next steps',
+ 'wrap-sub':'Welcome to Urable — how to get support',
+ 'intrial-email':'Your Urable account setup + Virtual Shop tutorials',
+ 'demo-fu-email':'Urable tutorial videos + book your onboarding call',
+ 'demo-fu-text':'Thanks for meeting with me today',
+ 'after-obs':'Checking in after your Urable setup call',
+ 'welcome':'Welcome to Urable!',
+ 'day10':'Checking in on your Urable free trial',
+ 'setup-options':'Two easy ways to set up your Urable account',
+ 'day18':'How is your Urable trial going?',
+ 'backend':'Your Urable free trial is ending soon',
+ 'promo-intrial':'50% off your first month of Urable',
+ 'exp-outreach':'Your Urable trial just expired — want a few extra days?',
+ 'exp-questions':'Any questions about your Urable trial?',
+ 'exp-final':'Final thoughts on Urable? (+ 50% off)',
+ 'data-del':'Your Urable data will be deleted soon',
+ 'promo-expired':'50% off your first month of Urable',
+ 'day35-email':'Pick up where you left off with Urable',
+ 'walkthrough-nudge':'Want help finishing your Urable setup?',
+ 'discount-activated':'Your Urable discount is active',
+ 'sub-activated':'Your Urable subscription is active'
+};
+function defaultSubject(item){
+  if(SUBJECTS[item.id])return SUBJECTS[item.id];
+  const t=String(item.t||'').replace(/\s*\([^)]*\)/g,'').replace(/\s+[—–-]\s+.*$/,'').replace(/\bEmail\b|\bText\b/gi,'').replace(/\s+/g,' ').trim();
+  return t||'Following up';
+}
+const GREET=/^(?:hi|hey|hello|good (?:morning|afternoon|evening))(?:\s+(?:there|\{\{name\}\}))?\s*[,!]\s*/i;
+function capFirst(x){return x.replace(/^(\s*)([a-z])/,(m,a,b)=>a+b.toUpperCase());}
+function splitSentences(p){return p.split(/(?<=[.!?])\s+/).filter(Boolean);}
+function textToEmail(text){
+  let body=String(text||'').replace(/\r/g,'').trim();
+  if(!body)return '';
+  const stripped=body.replace(GREET,'');
+  if(stripped!==body)body=capFirst(stripped);
+  body=body.replace(/\btext or call\b/gi,'reply to this email or call')
+           .replace(/\bcall or text\b/gi,'reply to this email or call')
+           .replace(/\brespond to this text\b/gi,'reply to this email')
+           .replace(/\brespond with\b/gi,'reply with')
+           .replace(/\bPlease respond\b/g,'Please reply')
+           .replace(/\bthis text\b/gi,'this email');
+  let paras=body.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);
+  if(paras.length===1&&!paras[0].includes('\n')){
+    const ss=splitSentences(paras[0]);
+    if(ss.length>3){const k=Math.ceil(ss.length/2);paras=[ss.slice(0,k).join(' '),ss.slice(k).join(' ')];}
+  }
+  const last=paras[paras.length-1]||'';
+  const signed=/\{\{myname\}\}\s*$/.test(last);
+  const out=['Hi {{name}},'].concat(paras);
+  if(!signed)out.push('Best,\n{{myname}}\nUrable\n{{myphone}} · {{myemail}}');
+  return out.join('\n\n');
+}
+function emailToText(email){
+  let paras=String(email||'').replace(/\r/g,'').trim().split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);
+  if(!paras.length)return '';
+  if(/^(?:hi|hey|hello|good (?:morning|afternoon|evening))\b[^\n]*[,!]$/i.test(paras[0]))paras.shift();
+  const closer=/^(?:thanks|thank you|best|regards|cheers|sincerely)[,!.]*$|\{\{my(?:name|phone|email)\}\}/i;
+  while(paras.length&&paras[paras.length-1].split('\n').every(l=>closer.test(l.trim())))paras.pop();
+  if(!paras.length)return 'Hey {{name}}, {{myname}} with Urable here!';
+  const lead=splitSentences(paras[0].replace(/\s*\n\s*/g,' ')).slice(0,2).join(' ');
+  const keys=paras.slice(1).filter(p=>/\{\{link\}\}|https?:|\{\{my(?:cal|setup)\}\}/.test(p));
+  let t='Hey {{name}}, {{myname}} with Urable here! '+lead;
+  if(keys.length)t+='\n\n'+keys.join('\n\n');
+  t+='\n\nFeel free to text or call with any questions.';
+  return t.replace(/reply to this email or call\/text me/gi,'text or call me').replace(/\breply to this email\b/gi,'text me').replace(/\bthis email\b/gi,'this text');
+}
+/* resolve both versions of a template; null for call/note */
+function versions(item){
+  if(item.ch!=='text'&&item.ch!=='email')return null;
+  const isE=item.ch==='email';
+  const gen=isE?emailToText(item.b):textToEmail(item.b);
+  const hasAlt=typeof item.alt==='string'&&item.alt.trim()!=='';
+  const other=hasAlt?item.alt:gen;
+  return {text:isE?other:item.b,email:isE?item.b:other,
+          subject:(item.s&&item.s.trim())?item.s:defaultSubject(item),
+          altGenerated:!hasAlt,
+          genText:isE?other:null};
+}
+
 /* ============================================================
    STATE
    ============================================================ */
@@ -390,7 +498,9 @@ function card(item){
   c.className='card'+(S.flags[item.id]?' flagged':'');
   c.dataset.id=item.id;
   c.dataset.fav=S.favs[item.id]?'1':'0';
-  c.dataset.search=(item.t+' '+item.b).toLowerCase();
+  const vv=versions(item);
+  c.dataset.search=(item.t+' '+item.b+(vv?' '+vv.text+' '+vv.email+' '+vv.subject:'')).toLowerCase();
+  c._mode=item.ch;           /* which version is showing: text | email */
   const n=S.counts[item.id]||0;
   c.innerHTML=`
    <div class="chead">
@@ -399,20 +509,11 @@ function card(item){
      <span class="ctitle">${esc(item.t)}</span>
      ${n?'<span class="meta">'+n+'×</span>':''}
      ${item._edited?'<span class="meta">edited</span>':''}
-     <span class="tag ${item.ch}">${item.ch}</span>
+     <span class="tag ${item.ch}">${vv?'text · email':item.ch}</span>
    </div>
    <div class="cbody">
      ${item.warn?'<div class="warn">⚠ '+esc(item.warn)+'</div>':''}
-     <div class="view">
-       <div class="body">${highlight(item.b)}</div>
-       <div class="acts">
-         <button class="bcopy">Copy</button>
-         <button class="bedit">Edit</button>
-         <button class="bflag">${S.flags[item.id]?'Unflag':'Flag as not needed'}</button>
-         ${item._edited?'<button class="brev">Revert</button>':''}
-         <button class="bdel">Delete</button>
-       </div>
-     </div>
+     <div class="view"></div>
      <div class="ed hide"></div>
    </div>`;
 
@@ -423,9 +524,41 @@ function card(item){
     if(S.favs[item.id])delete S.favs[item.id];else S.favs[item.id]=true;
     saveState();render();
   };
-  c.querySelector('.bcopy').onclick=e=>{e.stopPropagation();startCopy(item,c.querySelector('.bcopy'));};
-  c.querySelector('.bedit').onclick=e=>{e.stopPropagation();openEditor(c,item);};
-  const fb=c.querySelector('.bflag');
+  paintView(c,item);
+  cards.push(c);
+  return c;
+}
+function flashBtn(btn,label){
+  if(!btn)return;
+  btn.textContent='Copied ✓';btn.classList.add('ok');
+  setTimeout(()=>{btn.textContent=label;btn.classList.remove('ok');},1400);
+}
+function paintView(c,item){
+  const view=c.querySelector('.view');
+  const vv=versions(item);
+  const mode=vv?c._mode:item.ch;
+  const isEmail=vv&&mode==='email';
+  const text=vv?vv[mode]:item.b;
+  view.innerHTML=`
+    ${vv?`<div class="seg"><button data-m="text" class="${mode==='text'?'on':''}">Text</button><button data-m="email" class="${mode==='email'?'on':''}">Email</button></div>`:''}
+    ${vv&&vv.altGenerated&&mode!==item.ch?'<div class="gen">Auto-generated from the '+item.ch+' version — click Edit to tweak it.</div>':''}
+    ${isEmail?`<div class="subj"><span class="sl">Subject</span><span class="sv">${highlight(vv.subject)}</span><button class="bcsub">Copy subject</button></div>`:''}
+    <div class="body">${highlight(text)}</div>
+    <div class="acts">
+      <button class="bcopy">${isEmail?'Copy email body':'Copy'}</button>
+      <button class="bedit">Edit</button>
+      <button class="bflag">${S.flags[item.id]?'Unflag':'Flag as not needed'}</button>
+      ${item._edited?'<button class="brev">Revert</button>':''}
+      <button class="bdel">Delete</button>
+    </div>`;
+  view.querySelectorAll('.seg button').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();c._mode=b.dataset.m;paintView(c,item);});
+  const bc=view.querySelector('.bcopy');
+  bc.onclick=e=>{e.stopPropagation();startCopy(item,bc,{ch:mode,part:'body'});};
+  const bs=view.querySelector('.bcsub');
+  if(bs)bs.onclick=e=>{e.stopPropagation();startCopy(item,bs,{ch:'email',part:'subject'});};
+  view.querySelector('.bedit').onclick=e=>{e.stopPropagation();openEditor(c,item);};
+  const fb=view.querySelector('.bflag');
   fb.onclick=e=>{
     e.stopPropagation();
     if(S.flags[item.id])delete S.flags[item.id];else S.flags[item.id]=true;
@@ -434,9 +567,9 @@ function card(item){
     fb.textContent=S.flags[item.id]?'Unflag':'Flag as not needed';
     filter();
   };
-  const rv=c.querySelector('.brev');
+  const rv=view.querySelector('.brev');
   if(rv)rv.onclick=e=>{e.stopPropagation();delete S.edits[item.id];saveState();toast('Reverted to original');render();};
-  c.querySelector('.bdel').onclick=e=>{
+  view.querySelector('.bdel').onclick=e=>{
     e.stopPropagation();
     if(!confirm('Delete "'+item.t+'"? You can bring back built-in templates with Reset.'))return;
     if(item._custom)S.custom=S.custom.filter(x=>x.id!==item.id);
@@ -444,14 +577,13 @@ function card(item){
     delete S.edits[item.id];delete S.favs[item.id];delete S.flags[item.id];
     saveState();render();toast('Deleted');
   };
-  cards.push(c);
-  return c;
 }
 
 /* ---------- editor ---------- */
 function openEditor(c,item){
   const view=c.querySelector('.view'),ed=c.querySelector('.ed');
   c.classList.add('open');
+  const vv=versions(item);
   ed.innerHTML=`
     <label>Title</label>
     <input class="eT" value="${attr(item.t)}">
@@ -459,30 +591,71 @@ function openEditor(c,item){
     <select class="eC">
       ${['text','email','call','note'].map(o=>`<option value="${o}"${item.ch===o?' selected':''}>${o}</option>`).join('')}
     </select>
-    <label>Message</label>
-    <textarea class="eB">${esc(item.b)}</textarea>
+    <div class="eSingle">
+      <label>Message</label>
+      <textarea class="eB">${esc(item.b)}</textarea>
+    </div>
+    <div class="eDual">
+      <label>Text version</label>
+      <textarea class="eTx">${esc(vv?vv.text:'')}</textarea>
+      <label>Email subject</label>
+      <input class="eS" value="${attr(vv?vv.subject:defaultSubject(item))}">
+      <label>Email version</label>
+      <textarea class="eEm">${esc(vv?vv.email:'')}</textarea>
+      <p class="mfhelp">The version you didn't originally write is auto-generated. Edit it to keep your own wording — if you leave it as generated, it keeps following the original.</p>
+    </div>
     <p class="mfhelp">Click to insert: ${Object.keys(FIELDS).map(k=>`<code data-f="${k}">{{${k}}}</code>`).join(' ')}</p>
     <div class="acts" style="padding:14px 0 0">
       <button class="bsave">Save</button>
       <button class="bcancel">Cancel</button>
     </div>`;
   view.classList.add('hide');ed.classList.remove('hide');
-  const ta=ed.querySelector('.eB');ta.focus();
+  const sel=ed.querySelector('.eC'),one=ed.querySelector('.eB'),tx=ed.querySelector('.eTx'),em=ed.querySelector('.eEm'),sub=ed.querySelector('.eS');
+  const dual=ch=>ch==='text'||ch==='email';
+  let prev=item.ch,focused=one;
+  function layout(){
+    const d=dual(sel.value);
+    ed.querySelector('.eSingle').classList.toggle('hide',d);
+    ed.querySelector('.eDual').classList.toggle('hide',!d);
+  }
+  sel.onchange=()=>{
+    const now=sel.value;
+    if(dual(prev)&&!dual(now))one.value=prev==='text'?tx.value:em.value;
+    else if(!dual(prev)&&dual(now)){
+      if(now==='text'){tx.value=one.value;em.value=textToEmail(one.value);}
+      else{em.value=one.value;tx.value=emailToText(one.value);}
+    }else if(dual(prev)&&dual(now)&&prev!==now){/* both versions already shown; just change which is original */}
+    prev=now;layout();
+  };
+  layout();
+  [one,tx,em,sub].forEach(x=>x.addEventListener('focus',()=>{focused=x;}));
+  (dual(item.ch)?tx:one).focus();
   ed.querySelectorAll('code[data-f]').forEach(code=>{
     code.onclick=()=>{
-      const tok='{{'+code.dataset.f+'}}';
-      const s=ta.selectionStart,e=ta.selectionEnd;
-      ta.value=ta.value.slice(0,s)+tok+ta.value.slice(e);
-      ta.focus();ta.selectionStart=ta.selectionEnd=s+tok.length;
+      const ta=focused,tok='{{'+code.dataset.f+'}}';
+      const s0=ta.selectionStart,e0=ta.selectionEnd;
+      ta.value=ta.value.slice(0,s0)+tok+ta.value.slice(e0);
+      ta.focus();ta.selectionStart=ta.selectionEnd=s0+tok.length;
     };
   });
   ed.querySelector('.bcancel').onclick=()=>{ed.classList.add('hide');view.classList.remove('hide');};
   ed.querySelector('.bsave').onclick=()=>{
-    const patch={t:ed.querySelector('.eT').value.trim()||'Untitled',
-                 ch:ed.querySelector('.eC').value,
-                 b:ta.value};
-    if(item._custom){const c2=S.custom.find(x=>x.id===item.id);if(c2)Object.assign(c2,patch);}
-    else S.edits[item.id]=patch;
+    const ch=sel.value;
+    const patch={t:ed.querySelector('.eT').value.trim()||'Untitled',ch};
+    if(dual(ch)){
+      const isE=ch==='email';
+      patch.b=isE?em.value:tx.value;
+      const other=isE?tx.value:em.value;
+      const gen=isE?emailToText(patch.b):textToEmail(patch.b);
+      if(other.trim()&&other!==gen)patch.alt=other;
+      const probe={id:item.id,t:patch.t};
+      const sv=sub.value.trim();
+      if(sv&&sv!==defaultSubject(probe))patch.s=sv;
+    }else patch.b=one.value;
+    if(item._custom){
+      const c2=S.custom.find(x=>x.id===item.id);
+      if(c2){delete c2.alt;delete c2.s;Object.assign(c2,patch);}
+    }else S.edits[item.id]=patch;
     saveState();toast('Saved');render();
     const nc=document.querySelector('[data-id="'+item.id+'"]');if(nc)nc.classList.add('open');
   };
@@ -499,15 +672,24 @@ function newTemplate(cat){
 /* ============================================================
    COPY FLOW — merge-field fill-in
    ============================================================ */
-function startCopy(item,btn){
-  const all=usedFields(item.b);
+function copySource(item,opts){
+  const vv=versions(item);
+  opts=opts||{};
+  if(!vv)return {text:item.b,label:item.t,ch:item.ch,part:'body'};
+  const ch=opts.ch||item.ch;
+  if(opts.part==='subject')return {text:vv.subject,label:item.t+' — subject',ch:'email',part:'subject'};
+  return {text:vv[ch],label:item.t+(ch===item.ch?'':' ('+ch+')'),ch,part:'body'};
+}
+function startCopy(item,btn,opts){
+  const src=copySource(item,opts);
+  const all=usedFields(src.text);
   const ask=all.filter(f=>CONTACT_FIELDS[f]||!PROFILE_FIELDS[f]);
   const missing=all.filter(f=>PROFILE_FIELDS[f]&&!S.profile[f]);
-  if(!ask.length&&!missing.length)return finishCopy(item,{},btn);
+  if(!ask.length&&!missing.length)return finishCopy(item,{},btn,src);
   const scrim=document.createElement('div');scrim.className='scrim';
   scrim.innerHTML=`
     <div class="modal">
-      <div class="mhead"><h3>${esc(item.t)}</h3><p>Fill in the blanks — leave any field empty to keep the placeholder.</p></div>
+      <div class="mhead"><h3>${esc(src.label)}</h3><p>Fill in the blanks — leave any field empty to keep the placeholder.</p></div>
       <div class="mbody">
         ${missing.length?`<p class="mfhelp" style="margin-bottom:12px">Missing from your profile: ${missing.map(f=>esc(PROFILE_FIELDS[f].label)).join(', ')}. <a href="#" id="goProf" style="color:var(--accent)">Set it once →</a></p>`:''}
         ${ask.map(f=>`<div class="mrow"><label>${esc((FIELDS[f]||{}).label||f)}</label>
@@ -515,13 +697,13 @@ function startCopy(item,btn){
         <label>Preview</label>
         <div class="preview" id="pv"></div>
       </div>
-      <div class="mfoot"><button class="cancel">Cancel</button><button class="prim">Copy</button></div>
+      <div class="mfoot"><button class="cancel">Cancel</button><button class="prim">${src.part==='subject'?'Copy subject':'Copy'}</button></div>
     </div>`;
   document.body.appendChild(scrim);
   const ins=[...scrim.querySelectorAll('input[data-f]')];
   const pv=scrim.querySelector('#pv');
   function collect(){const o={};ins.forEach(i=>{if(i.value.trim())o[i.dataset.f]=i.value.trim();});return o;}
-  function upd(){pv.textContent=fill(item.b,collect());}
+  function upd(){pv.textContent=fill(src.text,collect());}
   ins.forEach(i=>i.oninput=upd);upd();
   if(ins.length){ins[0].focus();ins[0].select();}
   const close=()=>scrim.remove();
@@ -529,7 +711,7 @@ function startCopy(item,btn){
   if(gp)gp.onclick=e=>{e.preventDefault();close();openTab('prof');};
   scrim.querySelector('.cancel').onclick=close;
   scrim.onclick=e=>{if(e.target===scrim)close();};
-  const go=()=>{finishCopy(item,collect(),btn);close();};
+  const go=()=>{finishCopy(item,collect(),btn,src);close();};
   scrim.querySelector('.prim').onclick=go;
   scrim.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();close();}
@@ -540,17 +722,17 @@ function fill(text,vals){
   const all=Object.assign({},S.profile,vals);
   return text.replace(/\{\{(\w+)\}\}/g,(m,k)=>all[k]?all[k]:m);
 }
-async function finishCopy(item,vals,btn){
-  const text=fill(item.b,vals);
+async function finishCopy(item,vals,btn,src){
+  src=src||copySource(item);
+  const text=fill(src.text,vals);
   try{await navigator.clipboard.writeText(text);}
   catch(e){
     const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
     document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
   }
-  S.counts[item.id]=(S.counts[item.id]||0)+1;saveState();
-  if(btn){btn.textContent='Copied ✓';btn.classList.add('ok');
-    setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('ok');},1400);}
-  else toast('Copied: '+item.t);
+  if(src.part!=='subject'){S.counts[item.id]=(S.counts[item.id]||0)+1;saveState();}
+  if(btn&&btn.isConnected)flashBtn(btn,src.part==='subject'?'Copy subject':(btn.classList.contains('bcopy')&&src.ch==='email'?'Copy email body':'Copy'));
+  else toast('Copied: '+src.label);
   const meta=document.querySelector('[data-id="'+item.id+'"] .meta');
   if(!meta)render();
 }
@@ -606,7 +788,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'){e.preventDefault();selIdx=Math.min(selIdx+1,v.length-1);paintSel();}
   if(e.key==='ArrowUp'){e.preventDefault();selIdx=Math.max(selIdx-1,0);paintSel();}
   if(e.key==='Enter'&&selIdx>=0){e.preventDefault();
-    const it=findItem(v[selIdx].dataset.id);if(it)startCopy(it,v[selIdx].querySelector('.bcopy'));}
+    const it=findItem(v[selIdx].dataset.id);if(it)startCopy(it,v[selIdx].querySelector('.bcopy'),{ch:v[selIdx]._mode||it.ch,part:'body'});}
 });
 
 /* ============================================================
